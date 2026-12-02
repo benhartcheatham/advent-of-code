@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::fs;
 use std::io;
 
@@ -23,28 +22,27 @@ fn part1(input: &str) -> i32 {
 }
 
 fn part2(input: &str) -> i32 {
-    let mut waypoints = Vec::from(['o', 'y', 'g', 'b', 'v', 'r']);
-    let mut counts: HashMap<char, usize> = HashMap::new();
+    let waypoints = ['o', 'y', 'g', 'b', 'v', 'r'];
+    let mut counts = [0, 0, 0, 0, 0, 0];
     let mut program = String::new();
 
     for ch in input.trim_end().chars() {
-        counts.entry(ch).and_modify(|e| *e += 1).or_insert(1);
+        for i in 0..6 {
+            if waypoints[i] == ch {
+                counts[i] += 1;
+            }
+        }
     }
 
-    waypoints = waypoints
+    let mut waypoints: Vec<(char, usize)> = waypoints
         .into_iter()
-        .filter(|w| counts.contains_key(w))
+        .enumerate()
+        .filter(|(i, _)| counts[*i] != 0)
+        .map(|(i, w)| (w, counts[i]))
         .collect();
 
-    let mut next = waypoints.len() - 1;
-    while !waypoints.is_empty() {
-        let wp = waypoints.remove(next);
-
-        program += &wp.to_string().repeat(*counts.get(&wp).unwrap());
-
-        if next != 0 {
-            next -= 1;
-        }
+    while let Some((wp, cnt)) = waypoints.pop() {
+        program += &wp.to_string().repeat(cnt);
     }
 
     part1(&program)

@@ -15,7 +15,7 @@ where
         ids.entry(id).and_modify(|e| *e += 1).or_insert(1);
     }
 
-    let mut sorted: Vec<(i32, i32)> = ids.keys().map(|k| (*k, *ids.get(&k).unwrap())).collect();
+    let mut sorted: Vec<(i32, i32)> = ids.keys().map(|k| (*k, *ids.get(k).unwrap())).collect();
     sorted.sort_by(|(_, a), (_, b)| func(*a, *b));
 
     sorted

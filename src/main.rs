@@ -14,8 +14,10 @@ mod year23;
 mod year24;
 #[path = "2025/mod.rs"]
 mod year25;
+#[path = "2026/mod.rs"]
+mod year26;
 
-const YEARS: [&str; 4] = ["2022", "2023", "2024", "2025"];
+const YEARS: [&str; 5] = ["2022", "2023", "2024", "2025", "2026"];
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -202,6 +204,7 @@ fn run(year: &str, day: Option<usize>, benchmark: bool) -> io::Result<()> {
         "2023" => year23::run(day),
         "2024" => year24::run(day, benchmark),
         "2025" => year25::run(day, benchmark),
+        "2026" => year26::run(day, benchmark),
         _ => Ok(()),
     }
 }

@@ -35,7 +35,7 @@ fn part2(input: &str) -> i32 {
 }
 
 pub fn run(benchmark: bool) -> io::Result<()> {
-    let input = fs::read_to_string("inputs/2026/day01.txt");
+    let input = fs::read_to_string("inputs/2026/day1.txt");
 
     if let Err(e) = input {
         if e.kind() == io::ErrorKind::NotFound {

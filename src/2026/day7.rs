@@ -4,97 +4,80 @@ use std::io;
 
 use aocutils::timeln;
 use regex::Regex;
+use z3::SatResult;
+use z3::Solver;
+use z3::ast::Int;
+use z3::ast::Real;
 
-#[derive(Clone, Debug)]
-enum Instruction {
-    At((f64, f64)),
-    From((f64, f64), String),
-    Between(String, String),
+fn make_vars(p: &str, map: &mut HashMap<String, (Real, Real)>) {
+    if !map.contains_key(p) {
+        map.insert(p.to_string(), (Real::fresh_const(&format!("{}_x", p)), Real::fresh_const(&format!("{}_y", p))));
+    }
 }
 
-impl Instruction {
-    fn resolve(&self, name: &str, map: &mut HashMap<String, Instruction>) -> (f64, f64) {
-        use Instruction::*;
+fn solve(input: &str, vars: &mut HashMap<String, (Real, Real)>) -> z3::Model {
+    let at = Regex::new(r"(\w+) is at (\d+),(\d+)").unwrap();
+    let from = Regex::new(r"(\w+) is ([+-]+\d+),([+-]+\d+) from (\w+)").unwrap();
+    let between = Regex::new(r"(\w+) is between (\w+) and (\w+)").unwrap();
 
-        match self {
-            At((x, y)) => (*x, *y),
-            From((x, y), key) => {
-                let base = map.get(key).unwrap().clone();
+    let solver = Solver::new();
+    for line in input.lines() {
+        if let Some(c) = at.captures(line) {
+            make_vars(&c[1], vars);
+            let (x, y) = (c[2].parse::<i64>().unwrap(), c[3].parse::<i64>().unwrap());
 
-                let (bx, by) = base.resolve(key, map);
-                let coords = (x + bx, y + by);
-                map.insert(name.to_string(), At(coords));
-                coords
-            }
-            Between(a, b) => {
-                let ca = map.get(a).unwrap().clone().resolve(a, map);
-                let cb = map.get(b).unwrap().clone().resolve(b, map);
+            let (cx, cy) = vars.get(&c[1]).unwrap();
+            solver.assert(cx.eq(Real::from_int(&Int::from_i64(x))));
+            solver.assert(cy.eq(Real::from_int(&Int::from_i64(y))));
+        } else if let Some(c) = from.captures(line) {
+            make_vars(&c[1], vars);
+            make_vars(&c[4], vars);
 
-                let (xmax, xmin) = (ca.0.max(cb.0), ca.0.min(cb.0));
-                let (ymax, ymin) = (ca.1.max(cb.1), ca.1.min(cb.1));
-                let coords = ((xmax - xmin) / 2.0 + xmin, (ymax - ymin) / 2.0 + ymin);
+            let (ax, ay) = vars.get(&c[1]).unwrap();
+            let (bx, by) = vars.get(&c[4]).unwrap();
+            let x = Real::from_int(&Int::from_i64(c[2].strip_prefix("+")
+                        .unwrap_or(&c[2])
+                        .parse::<i64>()
+                        .unwrap()));
+            let y = Real::from_int(&Int::from_i64(c[3].strip_prefix("+")
+                        .unwrap_or(&c[3])
+                        .parse::<i64>()
+                        .unwrap()));
 
-                map.insert(name.to_string(), At(coords));
-                coords
-            }
+            solver.assert(ax.eq(bx + x));
+            solver.assert(ay.eq(by + y));
+        } else if let Some(c) = between.captures(line) {
+            make_vars(&c[1], vars);
+            make_vars(&c[2], vars);
+            make_vars(&c[3], vars);
+
+            let (ax, ay) = vars.get(&c[1]).unwrap();
+            let (bx, by) = vars.get(&c[2]).unwrap();
+            let (cx, cy) = vars.get(&c[3]).unwrap();
+
+            solver.assert(ax.eq((bx + cx) / Real::from_int(&Int::from_i64(2))));
+            solver.assert(ay.eq((by + cy) / Real::from_int(&Int::from_i64(2))));
+        } else {
+            panic!("Invalid input: {}", line);
         }
     }
-}
 
-fn parse(input: &str) -> (String, Instruction) {
-    let at_re = Regex::new(r"(\w+) is at (\d+),(\d+)").unwrap();
-    let from_re = Regex::new(r"(\w+) is ([+-]+\d+),([+-]+\d+) from (\w+)").unwrap();
-    let between_re = Regex::new(r"(\w+) is between (\w+) and (\w+)").unwrap();
 
-    if let Some(c) = at_re.captures(input) {
-        (
-            c[1].to_string(),
-            Instruction::At((c[2].parse::<f64>().unwrap(), c[3].parse::<f64>().unwrap())),
-        )
-    } else if let Some(c) = from_re.captures(input) {
-        (
-            c[1].to_string(),
-            Instruction::From(
-                (
-                    c[2].strip_prefix("+")
-                        .unwrap_or(&c[2])
-                        .parse::<f64>()
-                        .unwrap(),
-                    c[3].strip_prefix("+")
-                        .unwrap_or(&c[3])
-                        .parse::<f64>()
-                        .unwrap(),
-                ),
-                c[4].to_string(),
-            ),
-        )
-    } else if let Some(c) = between_re.captures(input) {
-        (
-            c[1].to_string(),
-            Instruction::Between(c[2].to_string(), c[3].to_string()),
-        )
-    } else {
-        panic!("Invaled input: {}", input);
-    }
+    assert_eq!(solver.check(), SatResult::Sat);
+    solver.get_model().unwrap()
 }
 
 fn part1(input: &str) -> String {
-    let mut points = HashMap::new();
+    let mut vars = HashMap::new();
+    let model = solve(input, &mut vars);
 
-    for (name, inst) in input.lines().map(|l| parse(l)) {
-        points.insert(name, inst);
-    }
-
-    let (x, y) = points
-        .get("SHOVEL")
-        .unwrap()
-        .clone()
-        .resolve("SHOVEL", &mut points);
-    format!("({}, {})", x, y)
-}
-
-fn part2(_input: &str) -> i32 {
-    0
+    let (shovelx, shovely) = vars.get("SHOVEL").unwrap();
+    let p1x = model.eval(shovelx, true).unwrap();
+    let p1y = model.eval(shovely, true).unwrap();
+    let (xx, xy) = vars.get("X").unwrap();
+    let p2x = model.eval(xx, true).unwrap();
+    let p2y = model.eval(xy, true).unwrap();
+    format!("({},{})\npart2: ({},{})", p1x, p1y, p2x, p2y)
 }
 
 pub fn run(benchmark: bool) -> io::Result<()> {
@@ -109,10 +92,8 @@ pub fn run(benchmark: bool) -> io::Result<()> {
     } else {
         if benchmark {
             timeln!("part1: {}", part1(input.as_ref().unwrap()));
-            timeln!("part2: {}", part2(input.as_ref().unwrap()));
         } else {
             println!("part1: {}", part1(input.as_ref().unwrap()));
-            println!("part2: {}", part2(input.as_ref().unwrap()));
         }
 
         Ok(())

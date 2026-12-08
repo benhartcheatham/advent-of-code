@@ -31,36 +31,39 @@ fn part1(input: &str) -> String {
     password.chars().skip(start - 1).take(length).collect()
 }
 
+// Returns (n, len), where @n is the number of iterations required to hit (start + length),
+// and @len is the length of the nth step of the algorithm plus init.len().
 fn get_required_n(init: &str, start: usize, length: usize) -> (usize, usize) {
     let mut n = 1;
     let mut len = init.len();
 
-    while (len + n) < (start + length) {
+    while len < (start + length) {
         len += n;
         n += 1;
     }
 
-    (n + 1, len - 1)
+    (n, len)
 }
 
 fn part2(input: &str) -> String {
-    let (password, start, length) = parse_input(input, true);
+    let (password, start, length) = parse_input(input, false);
     let (reqn, flen) = get_required_n(&password, start, length);
 
     let mut v = Vec::from_iter(password.as_bytes());
     let mut n = 1;
-    while v.len() < 2 * (reqn + 1) {
+    while (v.len() - password.len()) < 2 * reqn - 1 {
         for i in (0..n).rev() {
             v.push(v[n + i - 1]);
         }
 
         n += 1;
-        assert!(n <= reqn);
     }
 
-    let idx = flen + reqn - start;
+    println!("{}", v.iter().skip(reqn + 2).copied().map(|b| char::from(*b)).collect::<String>());
+    let idx = flen - start;
+    println!("idx: {}", idx);
     v.into_iter()
-        .skip(n)
+        .skip(reqn + 2)
         .rev()
         .skip(idx)
         .take(length)
@@ -69,7 +72,7 @@ fn part2(input: &str) -> String {
 }
 
 pub fn run(benchmark: bool) -> io::Result<()> {
-    let input = fs::read_to_string("inputs/2026/day8_example.txt");
+    let input = fs::read_to_string("inputs/2026/day8.txt");
 
     if let Err(e) = input {
         if e.kind() == io::ErrorKind::NotFound {

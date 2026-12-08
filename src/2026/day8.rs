@@ -3,39 +3,20 @@ use std::io;
 
 use aocutils::timeln;
 
-fn parse_input(input: &str, part2: bool) -> (String, usize, usize) {
+fn parse_input(input: &str) -> (String, usize, usize) {
     let mut lines = input
         .lines()
         .map(|l| l.split(":").collect::<Vec<&str>>()[1].trim());
     let password = lines.next().unwrap().to_string();
-    let mut start = lines.next().unwrap().parse::<usize>().unwrap();
+    let start = lines.next().unwrap().parse::<usize>().unwrap();
     let length = lines.next().unwrap().parse::<usize>().unwrap();
-
-    if part2 {
-        start += 100_000_000_000_000;
-    }
 
     (password, start, length)
 }
 
-fn part1(input: &str) -> String {
-    let (mut password, start, length) = parse_input(input, false);
-
+fn get_required_n(password: &str, start: usize, length: usize) -> (usize, usize) {
+    let mut len = password.len();
     let mut n = 1;
-    while password.len() < start + length {
-        let slice = password.chars().skip(n - 1).take(n).collect::<String>();
-        password += &slice.chars().rev().collect::<String>();
-        n += 1;
-    }
-
-    password.chars().skip(start - 1).take(length).collect()
-}
-
-// Returns (n, len), where @n is the number of iterations required to hit (start + length),
-// and @len is the length of the nth step of the algorithm plus init.len().
-fn get_required_n(init: &str, start: usize, length: usize) -> (usize, usize) {
-    let mut n = 1;
-    let mut len = init.len();
 
     while len < (start + length) {
         len += n;
@@ -45,13 +26,12 @@ fn get_required_n(init: &str, start: usize, length: usize) -> (usize, usize) {
     (n, len)
 }
 
-fn part2(input: &str) -> String {
-    let (password, start, length) = parse_input(input, false);
-    let (reqn, flen) = get_required_n(&password, start, length);
+fn solve(password: &str, start: usize, length: usize) -> String {
+    let (required_n, finished_len) = get_required_n(password, start, length);
 
     let mut v = Vec::from_iter(password.as_bytes());
     let mut n = 1;
-    while (v.len() - password.len()) < 2 * reqn - 1 {
+    while (v.len() - password.len()) < 2 * required_n - 1 {
         for i in (0..n).rev() {
             v.push(v[n + i - 1]);
         }
@@ -59,16 +39,23 @@ fn part2(input: &str) -> String {
         n += 1;
     }
 
-    println!("{}", v.iter().skip(reqn + 2).copied().map(|b| char::from(*b)).collect::<String>());
-    let idx = flen - start;
-    println!("idx: {}", idx);
+    let idx = finished_len - start - length - 1;
     v.into_iter()
-        .skip(reqn + 2)
-        .rev()
-        .skip(idx)
+        .skip(required_n + idx)
         .take(length)
+        .rev()
         .map(|b| char::from(*b))
         .collect::<String>()
+}
+
+fn part1(input: &str) -> String {
+    let (password, start, length) = parse_input(input);
+    solve(&password, start, length)
+}
+
+fn part2(input: &str) -> String {
+    let (password, start, length) = parse_input(input);
+    solve(&password, start + 100_000_000_000_000, length)
 }
 
 pub fn run(benchmark: bool) -> io::Result<()> {
